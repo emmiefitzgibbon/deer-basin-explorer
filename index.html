@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DEER Basin Explorer</title>
+<style>
+/* Same look as deer-guess-lab.html: cards, rounded controls, plain neutral colours, system fonts. */
+:root{
+  --bg:#f6f6f6; --panel:#ffffff; --fg:#111111; --muted:#555555; --line:#d0d0d0; --soft:#f4f4f4; --plane:#ffffff;
+  --deer:#2b5bd1; --quasi:#d06a12; --laser:#d7263d; --danger:#b42318; --ok:#127a3d; --div:#9a9a9a; --cap:#111111;
+  --font-ui:system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --font-mono:ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0e0e0e; --panel:#171717; --fg:#e8e8e8; --muted:#a0a0a0; --line:#333333; --soft:#1c1c1c; --plane:#121212;
+  --deer:#7d9dff; --quasi:#f29b45; --laser:#ff5d73; --danger:#f97066; --ok:#4ec27f; --cap:#000000; color-scheme:dark }}
+:root[data-theme="dark"]{
+  --bg:#0e0e0e; --panel:#171717; --fg:#e8e8e8; --muted:#a0a0a0; --line:#333333; --soft:#1c1c1c; --plane:#121212;
+  --deer:#7d9dff; --quasi:#f29b45; --laser:#ff5d73; --danger:#f97066; --ok:#4ec27f; --cap:#000000; color-scheme:dark }
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-ui);font-size:14px;line-height:1.45;overflow-x:clip}
+*{box-sizing:border-box;min-width:0}
+.app{display:grid;grid-template-columns:320px minmax(0,1fr);gap:16px;max-width:1680px;margin:0 auto;
+  padding-block:16px;padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
+@media (max-width:940px){.app{grid-template-columns:minmax(0,1fr)} .panel{order:2}}
+.panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.brand h1{font-size:19px;font-weight:600;margin:0;letter-spacing:-.01em}
+.brand p{margin:0;color:var(--muted);font-size:13px;max-width:60ch}
+h2{font-size:14px;font-weight:600;color:var(--fg);margin:0}
+.note{font-size:12px;color:var(--muted);margin:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{font:inherit;font-size:13px;cursor:pointer;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--fg);padding:6px 10px;white-space:nowrap;min-height:32px}
+button:hover{background:var(--soft)}
+button:focus-visible{outline:2px solid var(--deer);outline-offset:1px}
+.seg{display:grid;grid-template-columns:minmax(0,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:var(--soft);color:var(--muted);text-align:left;padding:7px 10px}
+.seg button[aria-pressed="true"]{background:var(--fg);color:var(--bg);font-weight:500}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.seg3 button{text-align:center}
+.seg button:disabled{opacity:.4;cursor:default}
+.stage{display:flex;flex-direction:column;gap:12px;min-width:0}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.hint{font-size:12.5px;color:var(--muted);min-height:1.4em;margin:0}
+.read{font-family:var(--font-mono);font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 18px}
+.read b{color:var(--fg);font-weight:500}
+.read{flex-direction:column}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:1180px){.grid{grid-template-columns:minmax(0,1fr)}}
+.pane{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;display:flex;flex-direction:column}
+.pane h2{padding:10px 12px 0;display:flex;align-items:center;gap:8px}
+.pane h2 i{display:inline-block;width:18px;height:0;border-top:2.5px solid;flex:none}
+.pane .sub{font-size:12px;color:var(--muted);padding:2px 12px 8px}
+.fig{position:relative;aspect-ratio:1/1;touch-action:none;cursor:crosshair;border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+  background:var(--plane) repeating-linear-gradient(45deg,transparent 0 8px,var(--soft) 8px 9px)}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.fig .msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:16px;font-size:12.5px;color:var(--muted);pointer-events:none}
+.pane .val{font-family:var(--font-mono);font-size:12px;padding:8px 12px;min-height:2.6em;font-variant-numeric:tabular-nums}
+.ramp{width:100%;height:10px;border-radius:3px;border:1px solid var(--line);display:block}
+.legrow{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);font-family:var(--font-mono)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:7px;vertical-align:-1px;border:1px solid var(--line)}
+.keybar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;font-size:12.5px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.rampbox{width:280px;max-width:100%;display:flex;flex-direction:column;gap:2px}
+details summary{cursor:pointer;font-size:13px;font-weight:600}
+details p{font-size:12.5px;color:var(--muted);margin:8px 0 0;max-width:62ch}
+kbd{font-family:var(--font-mono);font-size:10px;color:var(--muted);border:1px solid var(--line);border-radius:3px;padding:0 3px}
+.grid2w{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:12px}
+@media (max-width:1180px){.grid2w{grid-template-columns:minmax(0,1fr)}}
+.plot{position:relative;border-top:1px solid var(--line);flex:1 1 auto;min-height:400px}
+.plot canvas{position:absolute;inset:0;width:100%;height:100%}
+.pane .ctl{display:flex;gap:8px;align-items:center;padding:0 12px 8px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+select{font:inherit;font-size:12.5px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--fg);padding:3px 6px}
+.lg{display:inline-flex;align-items:center;gap:5px}.lg i{display:inline-block;width:16px;height:0;border-top:2.5px solid}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="panel">
+    <div class="card brand">
+      <p>Each pixel is one starting guess, truth + α·u + β·v, coloured by how many sweeps the solver needs. The three solvers share one view. Detail is computed around the true trajectory (+) and gets coarser away from it.</p>
+    </div>
+    <div class="card">
+      <h2>System</h2>
+      <div class="seg" id="sys" role="group" aria-label="System"></div>
+      <h2>Start</h2>
+      <div class="seg seg3" id="seed" role="group" aria-label="Start"></div>
+      <p class="note">Same system and same slice plane, different starting point (initial condition), so a different stretch of true trajectory. Switching keeps the view.</p>
+      <p class="note" id="prov"></p>
+    </div>
+    <div class="card">
+      <h2>View</h2>
+      <div class="grid2"><button id="zin">Zoom in <kbd>+</kbd></button><button id="zout">Zoom out <kbd>−</kbd></button></div>
+      <button id="reset">Reset view</button>
+      <p class="note">Drag to pan, scroll or pinch to zoom, double-click to zoom in at a point.</p>
+    </div>
+    <div class="card">
+      <details><summary>What the axes are</summary>
+        <p>DEER's unknown is the whole trajectory (N steps × d states), so the space of guesses has thousands of dimensions. This is one flat slice through it: u and v are two fixed smooth random wiggles in time (random sums of 4 sine modes, zero at t = 0 so x₀ stays fixed, largest entry 1). α and β are in state units: at α = 2 the guess is off by up to 2 somewhere.</p>
+        <p>The plane is a choice, not a standard: a random plane shows generic features (stretching, curvature, striped edges) but not the extreme directions.</p></details>
+    </div>
+    <div class="card">
+      <details><summary>The three solvers</summary>
+        <p><b>DEER</b>: undamped Newton with full step Jacobians, cap 200 sweeps. <b>Quasi-DEER</b>: only the diagonal of each step Jacobian, cap N. <b>DEER + LASER</b>: upstream LASER (modern_parallel_ode laser.py, LaserConfig() defaults, paper eq. 38), cap N.</p>
+        <p>Tolerance 1e-9 × state range, float64, analytic RK4 Jacobians.</p></details>
+    </div>
+    <div class="card">
+      <details><summary>How it was computed</summary>
+        <p>About 20 nested layers per solver, each a 256 × 256 grid of guesses centred on the truth, halving in width from 1× to 1e-6× the state range (basin_pyramid.py, Oscar H100/B200). The view shows the finest layer that covers each part.</p></details>
+    </div>
+  </aside>
+  <main class="stage">
+    <div class="toolbar"><p class="hint" id="hint">Hover a map to read the sweep count at that guess.</p></div>
+    <div class="read" id="read"><span>Loading…</span></div>
+    <div class="keybar">
+      <div class="rampbox"><canvas class="ramp" id="ramp" width="280" height="10"></canvas>
+        <div class="legrow"><span>1 sweep</span><span>10</span><span>100</span><span>1000+</span></div></div>
+      <span><i class="sw" style="background:var(--div)"></i>diverged</span>
+      <span><i class="sw" style="background:var(--cap)"></i>hit the sweep cap</span>
+      <span><i class="sw" style="background:repeating-linear-gradient(45deg,transparent 0 3px,var(--line) 3px 4px)"></i>not computed</span>
+      <span class="note">+ = true trajectory</span>
+    </div>
+    <div class="grid" id="panes"></div>
+    <div class="grid2w">
+      <section class="pane"><h2>Phase portrait</h2><div class="sub" id="ph-sub"></div>
+        <div class="ctl"><span class="lg"><i style="border-color:var(--fg)"></i>this start's true trajectory</span><span class="lg"><i style="border-color:var(--muted);opacity:.5"></i>other starts</span><span class="lg"><i style="border-color:#e8432e"></i>pinned guess</span></div>
+        <div class="plot"><canvas id="ph"></canvas></div></section>
+      <section class="pane"><h2>Guess vs truth over time</h2><div class="sub" id="ts-sub">Click a map to pin a guess (click again elsewhere to move it).</div>
+        <div class="ctl"><label>component <select id="comp"></select></label><span class="lg"><i style="border-color:var(--fg)"></i>truth</span><span class="lg"><i style="border-color:#e8432e"></i>guess = truth + α·u + β·v</span><button id="unpin" hidden>Clear pin</button></div>
+        <div class="plot"><canvas id="ts"></canvas></div></section>
+    </div>
+  </main>
+</div>
+<script>
+{
+const MODES = [["deer", "DEER", "full Jacobians, undamped"], ["quasi", "Quasi-DEER", "diagonal Jacobians only"], ["laser", "DEER + LASER", "upstream LaserConfig() defaults"]];
+const MCOL = { deer: "var(--deer)", quasi: "var(--quasi)", laser: "var(--laser)" };
+const VIR = ["#fde725", "#b5de2b", "#6ece58", "#35b779", "#1f9e89", "#26828e", "#31688e", "#3e4989", "#482878", "#440154"];
+const SMAX = 1000;
+const st = { man: null, sys: null, seed: "1", view: { cx: 0, cy: 0, hw: 1 }, layers: {}, hover: null, pin: null, comp: "auto" };
+const lkey = () => st.sys.id + "@" + st.seed;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const LUT = (() => { const out = new Uint8ClampedArray(SMAX * 4 + 4); const st_ = VIR.map(hex);
+  for (let s = 0; s <= SMAX; s++) { const x = Math.log(Math.max(s, 1)) / Math.log(SMAX) * (st_.length - 1); const i = Math.min(st_.length - 2, Math.floor(x)), f = x - i;
+    for (let c = 0; c < 3; c++) out[s * 4 + c] = st_[i][c] * (1 - f) + st_[i + 1][c] * f; out[s * 4 + 3] = 255; } return out; })();
+{ const r = $("ramp"), g = r.getContext("2d"); for (let x = 0; x < 280; x++) { const s = Math.round(Math.exp(x / 279 * Math.log(SMAX))); g.fillStyle = `rgb(${LUT[s * 4]},${LUT[s * 4 + 1]},${LUT[s * 4 + 2]})`; g.fillRect(x, 0, 1, 10); } }
+const fmt = (x, p = 3) => { if (x === 0) return "0"; const a = Math.abs(x); return a >= 1e4 || a < 1e-3 ? x.toExponential(p - 1) : x.toPrecision(p); };
+const panes = $("panes");
+panes.innerHTML = MODES.map(([m, name, sub]) => `<section class="pane" data-m="${m}"><h2><i style="border-color:${MCOL[m]}"></i>${name}</h2><div class="sub" id="sub-${m}">${sub}</div><div class="fig" id="fig-${m}"><canvas id="cv-${m}"></canvas><div class="msg" id="msg-${m}"></div></div><div class="val" id="val-${m}">&nbsp;</div></section>`).join("");
+function decode(img, sys, m, k) {           // PNG (R low byte, G high byte) -> sweep codes + coloured canvas
+  const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const g = c.getContext("2d", { willReadFrequently: true });
+  g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, c.width, c.height); const codes = new Uint16Array(c.width * c.height);
+  const cs = getComputedStyle(document.documentElement); const dv = hex("#9a9a9a"), cp = hex("#111111");
+  for (let i = 0; i < codes.length; i++) { const v = d.data[i * 4] | (d.data[i * 4 + 1] << 8); codes[i] = v;
+    let r, gg, b; if (v === 65535) [r, gg, b] = dv; else if (v === 65534) [r, gg, b] = cp; else { const s = Math.min(v, SMAX); r = LUT[s * 4]; gg = LUT[s * 4 + 1]; b = LUT[s * 4 + 2]; }
+    d.data[i * 4] = r; d.data[i * 4 + 1] = gg; d.data[i * 4 + 2] = b; d.data[i * 4 + 3] = 255; }
+  g.putImageData(d, 0, 0); return { canvas: c, codes, n: c.width };
+}
+function loadSystem(sys, keepView) {
+  st.sys = sys; if (!sys.seeds[st.seed]) st.seed = Object.keys(sys.seeds)[0];
+  sys.modes = sys.seeds[st.seed].modes; const key = lkey(); st.layers[key] = st.layers[key] || {};
+  $("seed").innerHTML = ["1", "2", "3"].map(k => `<button data-k="${k}" aria-pressed="${k === st.seed}" ${sys.seeds[k] ? "" : "disabled title=\"not computed yet\""}>Start ${k}</button>`).join("");
+  $("seed").querySelectorAll("button").forEach(b => b.onclick = () => { st.seed = b.dataset.k; loadSystem(st.sys, true); });
+  document.querySelectorAll("#sys button").forEach(b => b.setAttribute("aria-pressed", b.dataset.id === sys.id));
+  for (const [m] of MODES) {
+    const mode = sys.modes[m]; const msg = $("msg-" + m);
+    if (!mode || !mode.layers.length) { msg.textContent = "Not in this build yet (GPU run still going)."; $("sub-" + m).textContent = MODES.find(x => x[0] === m)[2]; continue; }
+    const M = mode.meta; $("sub-" + m).textContent = `${MODES.find(x => x[0] === m)[2]} · cap ${M.cap} sweeps`;
+    if (!st.layers[key][m]) st.layers[key][m] = mode.layers.map(L => ({ W: L.W, n: L.n || M.res, file: L.file, img: null, state: 0 }));
+    msg.textContent = "";
+  }
+  const any = Object.values(sys.modes)[0]; const M = any ? any.meta : null;
+  if (M) { if (!keepView) st.view = { cx: 0, cy: 0, hw: M.range * 0.5 }; $("prov").textContent = `${M.label}, start ${st.seed}. N = ${M.N} steps; state range ${fmt(M.range)}; LLE ${(+M.lle).toFixed(2)}. ${M.gpu ? "Computed on " + M.gpu + "." : ""}`; }
+  try { if (location.hash.slice(1) !== sys.slug) history.replaceState(null, "", "#" + sys.slug); } catch (e) {}
+  draw();
+}
+let pending = 0;
+function fetchLayer(layer) {
+  if (layer.state) return; layer.state = 1; pending++; hint();
+  const im = new Image(); im.onload = () => { layer.img = decode(im); layer.n = layer.img.n; layer.state = 2; pending--; hint(); draw(); };
+  im.onerror = () => { layer.state = 3; pending--; hint(); }; im.src = layer.file;
+}
+function hint() { $("hint").textContent = pending ? `Loading ${pending} layer${pending > 1 ? "s" : ""}…` : "Hover a map to read the sweep count at that guess."; }
+function draw() {
+  const sys = st.sys; if (!sys) return; const v = st.view; const M = (Object.values(sys.modes)[0] || {}).meta;
+  for (const [m] of MODES) {
+    const cv = $("cv-" + m), fig = $("fig-" + m), dpr = Math.min(2, window.devicePixelRatio || 1);
+    const Wp = fig.clientWidth, Hp = fig.clientHeight; if (!Wp) continue;
+    if (cv.width !== Math.round(Wp * dpr) || cv.height !== Math.round(Hp * dpr)) { cv.width = Math.round(Wp * dpr); cv.height = Math.round(Hp * dpr); }
+    const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, Wp, Hp); g.imageSmoothingEnabled = false;
+    const s = 2 * v.hw / Math.min(Wp, Hp);                    // state units per CSS px
+    const x0 = v.cx - Wp / 2 * s, x1 = v.cx + Wp / 2 * s, y0 = v.cy - Hp / 2 * s, y1 = v.cy + Hp / 2 * s;
+    const L = (st.layers[lkey()] || {})[m] || [];
+    for (const layer of L) {
+      const W = layer.W, n = layer.n, px = 2 * W / n;
+      if (px / s < 0.2) break;                                 // finer layers add nothing at this zoom
+      const ax0 = Math.max(x0, -W), ax1 = Math.min(x1, W), ay0 = Math.max(y0, -W), ay1 = Math.min(y1, W); if (ax0 >= ax1 || ay0 >= ay1) continue;
+      if (!layer.img) { fetchLayer(layer); continue; }        // loaded on demand: only layers the current view needs
+      const i0 = Math.max(0, Math.floor((ax0 + W) / px)), i1 = Math.min(n, Math.ceil((ax1 + W) / px));
+      const j0 = Math.max(0, Math.floor((W - ay1) / px)), j1 = Math.min(n, Math.ceil((W - ay0) / px));
+      const dx = (-W + i0 * px - x0) / s, dy = (y1 - (W - j0 * px)) / s;
+      g.drawImage(layer.img.canvas, i0, j0, i1 - i0, j1 - j0, dx, dy, (i1 - i0) * px / s, (j1 - j0) * px / s);
+    }
+    const tx = (0 - x0) / s, ty = (y1 - 0) / s;              // the truth
+    g.strokeStyle = "#ffffff"; g.lineWidth = 2; g.beginPath(); g.moveTo(tx - 8, ty); g.lineTo(tx + 8, ty); g.moveTo(tx, ty - 8); g.lineTo(tx, ty + 8); g.stroke();
+    g.strokeStyle = "#000000"; g.lineWidth = 0.8; g.stroke();
+    if (st.pin) { const px_ = (st.pin[0] - x0) / s, py_ = (y1 - st.pin[1]) / s; g.beginPath(); g.arc(px_, py_, 6, 0, 2 * Math.PI); g.lineWidth = 3; g.strokeStyle = "#ffffff"; g.stroke(); g.lineWidth = 1.6; g.strokeStyle = "#e8432e"; g.stroke(); }
+    if (st.hover) { const hx = (st.hover[0] - x0) / s, hy = (y1 - st.hover[1]) / s; g.strokeStyle = "#e8432e"; g.lineWidth = 1.5; g.strokeRect(hx - 5, hy - 5, 10, 10); }
+  }
+  readout(); plots();
+}
+function lookup(m, a, b) {
+  const L = ((st.layers[lkey()] || {})[m] || []).filter(l => l.img); let best = null;
+  for (const l of L) { if (Math.abs(a) <= l.W && Math.abs(b) <= l.W) best = l; }
+  if (!best) return null; const n = best.img.n, px = 2 * best.W / n;
+  const i = Math.min(n - 1, Math.floor((a + best.W) / px)), j = Math.min(n - 1, Math.floor((best.W - b) / px));
+  return { code: best.img.codes[j * n + i], px };
+}
+function dist(sys, a, b) {                  // ‖α·u + β·v‖ over the guess trajectory (u, v from the build: same seed-7 sine-mode shapes)
+  const U = sys.uv; if (!U) return null; const d = U.d, n = U.u.length / d; let inf = 0, l2 = 0, step = 0;
+  for (let k = 0; k < n; k++) { let s2 = 0;
+    for (let i = 0; i < d; i++) { const e = a * U.u[k * d + i] + b * U.v[k * d + i]; s2 += e * e; const ae = Math.abs(e); if (ae > inf) inf = ae; }
+    l2 += s2; if (s2 > step) step = s2; }
+  return { inf, l2: Math.sqrt(l2), step: Math.sqrt(step) };
+}
+function readout() {
+  const sys = st.sys, M = (Object.values(sys.modes)[0] || {}).meta; if (!M) return; const v = st.view;
+  const parts = [`<span>view half-width <b>${fmt(v.hw / M.range)}</b> × range</span>`, `<span>centre α ${fmt(v.cx)}, β ${fmt(v.cy)}</span>`];
+  if (st.hover) { const [a, b] = st.hover; parts.push(`<span>cursor α <b>${fmt(a)}</b>, β <b>${fmt(b)}</b></span>`);
+    const D = dist(sys, a, b);
+    if (D) parts.push(`<span>distance from the truth: max-norm <b>${fmt(D.inf)}</b> · L2 over the whole trajectory <b>${fmt(D.l2)}</b> · largest per-step L2 <b>${fmt(D.step)}</b></span>`); }
+  parts.push(`<span>DEER stops when max<sub>k</sub> ‖x<sub>k</sub> − φ(x<sub>k−1</sub>)‖₂ &lt; tol = <b>${fmt(M.tol)}</b> (${fmt(M.tol / M.range)} × range)</span>`);
+  $("read").innerHTML = parts.join("");
+  for (const [m] of MODES) { const el = $("val-" + m);
+    if (!st.hover || !sys.modes[m]) { el.innerHTML = "&nbsp;"; continue; }
+    const r = lookup(m, st.hover[0], st.hover[1]);
+    el.textContent = !r ? "outside the computed region" : r.code === 65535 ? "diverges" : r.code === 65534 ? `no convergence within the cap` : `converges in ${r.code} sweep${r.code === 1 ? "" : "s"}`;
+    if (r) el.textContent += `  ·  pixel ${fmt(r.px)} wide`; }
+}
+function limits() { const sys = st.sys; let lo = Infinity, hi = 0;
+  for (const m in sys.modes) { const L = sys.modes[m].layers; if (L.length) { hi = Math.max(hi, L[0].W); lo = Math.min(lo, L[L.length - 1].W); } }
+  return [lo / 4, hi * 2]; }
+function zoom(f, px, py, fig) { const v = st.view, [lo, hi] = limits(); const nh = Math.min(hi, Math.max(lo, v.hw * f)); if (fig && px != null) {
+    const s = 2 * v.hw / Math.min(fig.clientWidth, fig.clientHeight), ns = 2 * nh / Math.min(fig.clientWidth, fig.clientHeight);
+    const wx = v.cx + (px - fig.clientWidth / 2) * s, wy = v.cy - (py - fig.clientHeight / 2) * s; v.cx = wx - (px - fig.clientWidth / 2) * ns; v.cy = wy + (py - fig.clientHeight / 2) * ns; }
+  v.hw = nh; draw(); }
+function world(fig, px, py) { const v = st.view, s = 2 * v.hw / Math.min(fig.clientWidth, fig.clientHeight); return [v.cx + (px - fig.clientWidth / 2) * s, v.cy - (py - fig.clientHeight / 2) * s]; }
+for (const [m] of MODES) {
+  const fig = $("fig-" + m); const ptrs = new Map(); let pinch0 = null;
+  fig.addEventListener("wheel", e => { e.preventDefault(); const r = fig.getBoundingClientRect(); zoom(Math.exp(e.deltaY * 0.0018), e.clientX - r.left, e.clientY - r.top, fig); }, { passive: false });
+  let down = null;
+  fig.addEventListener("pointerdown", e => { down = ptrs.size ? null : [e.clientX, e.clientY]; fig.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); if (ptrs.size === 2) { const [p, q] = [...ptrs.values()]; pinch0 = { d: Math.hypot(p[0] - q[0], p[1] - q[1]), hw: st.view.hw }; } });
+  fig.addEventListener("pointermove", e => { const r = fig.getBoundingClientRect();
+    if (ptrs.has(e.pointerId)) { const prev = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+      if (ptrs.size === 2 && pinch0) { const [p, q] = [...ptrs.values()]; const d = Math.hypot(p[0] - q[0], p[1] - q[1]); const [lo, hi] = limits(); st.view.hw = Math.min(hi, Math.max(lo, pinch0.hw * pinch0.d / Math.max(d, 1))); }
+      else if (ptrs.size === 1) { const s = 2 * st.view.hw / Math.min(fig.clientWidth, fig.clientHeight); st.view.cx -= (e.clientX - prev[0]) * s; st.view.cy += (e.clientY - prev[1]) * s; } }
+    st.hover = world(fig, e.clientX - r.left, e.clientY - r.top); draw(); });
+  const up = e => { const was = ptrs.size; ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch0 = null;
+    if (e.type === "pointerup" && was === 1 && down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 4) { const r = fig.getBoundingClientRect(); st.pin = world(fig, e.clientX - r.left, e.clientY - r.top); draw(); }
+    down = null; };
+  fig.addEventListener("pointerup", up); fig.addEventListener("pointercancel", up);
+  fig.addEventListener("pointerleave", () => { if (!ptrs.size) { st.hover = null; draw(); } });
+  fig.addEventListener("dblclick", e => { const r = fig.getBoundingClientRect(); zoom(0.5, e.clientX - r.left, e.clientY - r.top, fig); });
+}
+
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function canvas2d(id) { const cv = $(id), dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); return [g, W, H]; }
+function ticks(lo, hi, n) { const st_ = Math.pow(10, Math.floor(Math.log10((hi - lo) / n))), m = [1, 2, 5, 10].find(m => (hi - lo) / (st_ * m) <= n) * st_; const out = []; for (let t = Math.ceil(lo / m) * m; t <= hi + 1e-12 * m; t += m) out.push(Math.abs(t) < m * 1e-9 ? 0 : t); return out; }
+function frame(g, W, H, xr, yr, xl, yl) {               // axes box with ticks; returns data -> px maps
+  const L = 54, R = 12, T = 10, B = 36, fx = x => L + (x - xr[0]) / (xr[1] - xr[0]) * (W - L - R), fy = y => H - B - (y - yr[0]) / (yr[1] - yr[0]) * (H - T - B);
+  g.strokeStyle = css("--line"); g.fillStyle = css("--muted"); g.lineWidth = 1; g.font = "11px " + css("--font-mono"); g.strokeRect(L, T, W - L - R, H - T - B);
+  g.textAlign = "center"; for (const t of ticks(xr[0], xr[1], 6)) { g.fillText(fmt(t, 3), fx(t), H - B + 14); g.beginPath(); g.moveTo(fx(t), H - B); g.lineTo(fx(t), H - B + 4); g.stroke(); }
+  g.textAlign = "right"; for (const t of ticks(yr[0], yr[1], 5)) { g.fillText(fmt(t, 3), L - 6, fy(t) + 4); g.beginPath(); g.moveTo(L - 4, fy(t)); g.lineTo(L, fy(t)); g.stroke(); }
+  g.textAlign = "center"; g.font = "12px " + css("--font-ui"); g.fillText(xl, L + (W - L - R) / 2, H - 6);
+  g.save(); g.translate(13, T + (H - T - B) / 2); g.rotate(-Math.PI / 2); g.fillText(yl, 0, 0); g.restore();
+  g.save(); g.beginPath(); g.rect(L, T, W - L - R, H - T - B); g.clip(); return [fx, fy]; }
+function poly(g, fx, fy, xs, ys, col, w, a = 1) { g.globalAlpha = a; g.strokeStyle = col; g.lineWidth = w; g.lineJoin = "round"; g.beginPath();
+  for (let i = 0; i < xs.length; i++) { const X = fx(xs[i]), Y = fy(ys[i]); if (!isFinite(X) || !isFinite(Y)) continue; i ? g.lineTo(X, Y) : g.moveTo(X, Y); } g.stroke(); g.globalAlpha = 1; }
+function guessTraj(sys, a, b) {                          // truth + α·u + β·v; row 0 (x₀) is not part of the guess
+  const T = sys.truths[st.seed], d = sys.uv.d, out = Float64Array.from(T);
+  for (let k = 1; k * d < T.length; k++) for (let i = 0; i < d; i++) out[k * d + i] += a * sys.uv.u[(k - 1) * d + i] + b * sys.uv.v[(k - 1) * d + i];
+  return out; }
+function project(sys, X) { const P = sys.phase.proj.P, c = sys.phase.proj.c, d = sys.uv.d, n = X.length / d, xs = new Float64Array(n), ys = new Float64Array(n);
+  for (let k = 0; k < n; k++) { let p = 0, q = 0; for (let i = 0; i < d; i++) { const z = X[k * d + i] - c[i]; p += P[i] * z; q += P[d + i] * z; } xs[k] = p; ys[k] = q; } return [xs, ys]; }
+function plots() {
+  const sys = st.sys; if (!sys || !sys.truths || !sys.phase) return; const ph = sys.phase, fg = css("--fg"), mu = css("--muted"), RED = "#e8432e";
+  const d = sys.uv.d, N = sys.truths[st.seed].length / d - 1;
+  // phase portrait
+  { const [g, W, H] = canvas2d("ph"); if (!W) return; const lines = ph.bg.map(L => [L.filter((_, i) => i % 2 === 0), L.filter((_, i) => i % 2 === 1)]);
+    const tr = {}; for (const k in sys.truths) tr[k] = project(sys, sys.truths[k]);
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; const ext = (xs, ys) => { for (let i = 0; i < xs.length; i++) { x0 = Math.min(x0, xs[i]); x1 = Math.max(x1, xs[i]); y0 = Math.min(y0, ys[i]); y1 = Math.max(y1, ys[i]); } };
+    lines.forEach(([a, b]) => ext(a, b)); Object.values(tr).forEach(([a, b]) => ext(a, b)); if (ph.quiver) { x0 = Math.min(x0, -1.8); x1 = Math.max(x1, 1.8); y0 = Math.min(y0, -1.8); y1 = Math.max(y1, 1.8); }
+    const px = (x1 - x0) * 0.06, py = (y1 - y0) * 0.06; const [fx, fy] = frame(g, W, H, [x0 - px, x1 + px], [y0 - py, y1 + py], ph.proj.axes[0], ph.proj.axes[1]);
+    if (ph.quiver) { const P = ph.quiver.p, V = ph.quiver.v; g.strokeStyle = mu; g.globalAlpha = 0.45; g.lineWidth = 1; const L = 0.075;
+      for (let i = 0; i < P.length / 2; i++) { const vx = V[2 * i], vy = V[2 * i + 1], m = Math.hypot(vx, vy) || 1, ex = P[2 * i] + L * vx / m, ey = P[2 * i + 1] + L * vy / m;
+        const X0 = fx(P[2 * i] - L * vx / m), Y0 = fy(P[2 * i + 1] - L * vy / m), X1 = fx(ex), Y1 = fy(ey), an = Math.atan2(Y1 - Y0, X1 - X0);
+        g.beginPath(); g.moveTo(X0, Y0); g.lineTo(X1, Y1); g.lineTo(X1 - 4 * Math.cos(an - 0.45), Y1 - 4 * Math.sin(an - 0.45)); g.moveTo(X1, Y1); g.lineTo(X1 - 4 * Math.cos(an + 0.45), Y1 - 4 * Math.sin(an + 0.45)); g.stroke(); } g.globalAlpha = 1; }
+    lines.forEach(([a, b]) => poly(g, fx, fy, a, b, mu, ph.quiver ? 1.2 : 0.9, ph.quiver ? 0.6 : 0.5));
+    for (const k in tr) if (k !== st.seed) poly(g, fx, fy, tr[k][0], tr[k][1], mu, 1.4, 0.55);
+    if (st.pin) { const [a, b] = project(sys, guessTraj(sys, st.pin[0], st.pin[1])); poly(g, fx, fy, a, b, RED, 1.4, 0.9); }
+    const [a, b] = tr[st.seed]; poly(g, fx, fy, a, b, fg, 2);
+    g.fillStyle = fg; g.beginPath(); g.arc(fx(a[0]), fy(b[0]), 4, 0, 2 * Math.PI); g.fill(); g.restore();
+    $("ph-sub").textContent = `Start ${st.seed}: dot = x₀, ${N} steps over T = ${fmt(sys.T)}. ` + (sys.id.startsWith("rnn") ? "Projected on the top two principal components of the three starts; grey = 200 time units from start 1." :
+      sys.id.startsWith("l63") ? "x–z projection; grey = 60 time units on the attractor." : sys.id.startsWith("cyc") ? "Arrows = the vector field (direction only); grey circle = the limit cycle r = 1." : "Orbit in the position plane."); }
+  // guess vs truth over time
+  const sel = $("comp"); if (sel.dataset.d !== String(d)) { sel.innerHTML = `<option value="auto">largest error</option>` + Array.from({ length: d }, (_, i) => `<option value="${i}">x${i + 1}</option>`).join(""); sel.dataset.d = d; sel.value = "auto"; st.comp = "auto"; }
+  const [g, W, H] = canvas2d("ts"); if (!W) return; $("unpin").hidden = !st.pin;
+  const Tr = sys.truths[st.seed], t = k => k * sys.T / N;
+  let ci = 0, Gs = null;
+  if (st.pin) { Gs = guessTraj(sys, st.pin[0], st.pin[1]);
+    if (st.comp === "auto") { let best = -1; for (let i = 0; i < d; i++) { let m = 0; for (let k = 0; k <= N; k++) m = Math.max(m, Math.abs(Gs[k * d + i] - Tr[k * d + i])); if (m > best) { best = m; ci = i; } } } else ci = +st.comp; }
+  else ci = st.comp === "auto" ? 0 : +st.comp;
+  const ts = Float64Array.from({ length: N + 1 }, (_, k) => t(k)), yt = Float64Array.from({ length: N + 1 }, (_, k) => Tr[k * d + ci]), yg = Gs ? Float64Array.from({ length: N + 1 }, (_, k) => Gs[k * d + ci]) : null;
+  let lo = Math.min(...yt), hi = Math.max(...yt); if (yg) { lo = Math.min(lo, ...yg); hi = Math.max(hi, ...yg); } if (hi - lo < 1e-12) { hi += 1; lo -= 1; } const pad = (hi - lo) * 0.06;
+  const [fx, fy] = frame(g, W, H, [0, sys.T], [lo - pad, hi + pad], "time t", `x${ci + 1}`);
+  if (yg) poly(g, fx, fy, ts, yg, RED, 1.5, 0.95); poly(g, fx, fy, ts, yt, fg, 1.6); g.restore();
+  if (st.pin) { const [a, b] = st.pin, D = dist(sys, a, b); const res = MODES.filter(([m]) => sys.modes[m]).map(([m, name]) => { const r = lookup(m, a, b);
+      return `${name}: ${!r ? "not computed" : r.code === 65535 ? "diverges" : r.code === 65534 ? "hits the cap" : r.code + " sweeps"}`; }).join(" · ");
+    $("ts-sub").textContent = `Pinned α ${fmt(a)}, β ${fmt(b)} (max-norm distance ${fmt(D.inf)}). Showing x${ci + 1}${st.comp === "auto" ? ", the component with the largest error" : ""}. ${res}.`; }
+  else $("ts-sub").textContent = "Click a map to pin a guess (click again elsewhere to move it).";
+}
+$("comp").onchange = e => { st.comp = e.target.value; plots(); };
+$("unpin").onclick = () => { st.pin = null; draw(); };
+new ResizeObserver(() => plots()).observe($("ph"));
+$("zin").onclick = () => zoom(0.5); $("zout").onclick = () => zoom(2);
+$("reset").onclick = () => { const M = (Object.values(st.sys.modes)[0] || {}).meta; if (M) { st.view = { cx: 0, cy: 0, hw: M.range * 0.5 }; draw(); } };
+window.addEventListener("keydown", e => { if (e.target.closest && e.target.closest("button") && (e.key === "Enter" || e.key === " ")) return;
+  if (e.key === "+" || e.key === "=") zoom(0.5); else if (e.key === "-") zoom(2); });
+const ro = new ResizeObserver(() => draw()); ro.observe(panes);
+(window.BASIN_MANIFEST ? Promise.resolve(window.BASIN_MANIFEST) : fetch("manifest.json").then(r => r.json())).then(man => {   // standalone file embeds the manifest + layers
+  st.man = man; const sysEl = $("sys");
+  sysEl.innerHTML = man.systems.map(s => `<button data-id="${esc(s.id)}" aria-pressed="false">${esc(s.short)}</button>`).join("");
+  sysEl.querySelectorAll("button").forEach(b => b.onclick = () => loadSystem(man.systems.find(s => s.id === b.dataset.id)));
+  const pick = () => loadSystem(man.systems.find(s => s.slug === location.hash.slice(1)) || man.systems.find(s => Object.keys(s.seeds).length) || man.systems[0]);
+  window.addEventListener("hashchange", () => { if (!st.sys || location.hash.slice(1) !== st.sys.slug) pick(); }); pick();
+}).catch(() => { $("read").innerHTML = "<span>Could not load manifest.json.</span>"; });
+}
+</script>
+</body>
+</html>
