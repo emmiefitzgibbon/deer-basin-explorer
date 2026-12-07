@@ -8,7 +8,7 @@
 /* Same look as deer-guess-lab.html: cards, rounded controls, plain neutral colours, system fonts. */
 :root{
   --bg:#f6f6f6; --panel:#ffffff; --fg:#111111; --muted:#555555; --line:#d0d0d0; --soft:#f4f4f4; --plane:#ffffff;
-  --deer:#2b5bd1; --quasi:#d06a12; --laser:#d7263d; --danger:#b42318; --ok:#127a3d; --div:#9a9a9a; --cap:#111111;
+  --deer:#2b5bd1; --quasi:#d06a12; --laser:#d7263d; --danger:#b42318; --ok:#127a3d; --div:#000000; --cap:#d62728;
   --font-ui:system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
   --font-mono:ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
@@ -162,7 +162,7 @@ panes.innerHTML = MODES.map(([m, name, sub]) => `<section class="pane" data-m="$
 function decode(img, sys, m, k) {           // PNG (R low byte, G high byte) -> sweep codes + coloured canvas
   const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const g = c.getContext("2d", { willReadFrequently: true });
   g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, c.width, c.height); const codes = new Uint16Array(c.width * c.height);
-  const cs = getComputedStyle(document.documentElement); const dv = hex("#9a9a9a"), cp = hex("#111111");
+  const cs = getComputedStyle(document.documentElement); const dv = hex("#000000"), cp = hex("#d62728");
   for (let i = 0; i < codes.length; i++) { const v = d.data[i * 4] | (d.data[i * 4 + 1] << 8); codes[i] = v;
     let r, gg, b; if (v === 65535) [r, gg, b] = dv; else if (v === 65534) [r, gg, b] = cp; else { const s = Math.min(v, SMAX); r = LUT[s * 4]; gg = LUT[s * 4 + 1]; b = LUT[s * 4 + 2]; }
     d.data[i * 4] = r; d.data[i * 4 + 1] = gg; d.data[i * 4 + 2] = b; d.data[i * 4 + 3] = 255; }
